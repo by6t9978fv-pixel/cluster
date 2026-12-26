@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cluster</title>
+<meta name="claude:search" content="Cluster is a simple puzzle game on a 5×5 board. Players place numbers, and three or more matching neighbours merge into a bigger one, with chain reactions and soft music.">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;color-scheme:light;--bg:#eef0fb;--ink:#241b45;--cell:#d9dcf3;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#1b1536;--ink:#f1eefe;--cell:#2e2657}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#1b1536;--ink:#f1eefe;--cell:#2e2657}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px Nunito,system-ui,sans-serif;text-align:center}
+main{max-width:420px;margin:auto;padding:16px}
+h1{margin:0;font-size:44px}
+#grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:16px 0}
+button{font:700 28px Nunito,system-ui,sans-serif;border:0;border-radius:50%;cursor:pointer;color:#241b45}
+#grid button{aspect-ratio:1;background:var(--cell)}
+.tile{display:inline-grid;place-items:center;width:56px;height:56px;border-radius:50%;font-size:28px;font-weight:700;color:#241b45;vertical-align:middle}
+#grid button.pop{animation:pop .3s}
+@keyframes pop{50%{transform:scale(1.18)}}
+[hidden]{display:none!important}
+.btn{display:block;width:220px;margin:12px auto;border-radius:14px;padding:12px;background:var(--acc);font-size:20px}
+html,body{height:100%}
+body{display:flex}
+main{width:100%;max-width:clamp(260px,calc(100vh - 340px),420px);margin:auto}
+@supports(height:100dvh){main{max-width:clamp(260px,calc(100dvh - 340px),420px)}}
+button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+#grid button{padding:0;min-width:0}
+@media(max-height:620px){main{padding-top:6px}h1{font-size:30px}p{margin:6px 0}#grid{margin:8px 0;gap:6px}.tile{width:40px;height:40px;font-size:22px}.btn{margin:8px auto;padding:8px}}
+#menuBtn{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:48px;height:48px;border-radius:12px;background:var(--acc);font-size:20px}
+:root{--bg:#3b1f6b;--ink:#fff;--cell:#ffffff24;--acc:#ffd23f}
+h1{color:var(--acc)}
+#over{position:fixed;inset:0;display:grid;place-items:center;background:#000a;z-index:5}
+#over>div{background:var(--bg);border-radius:20px;padding:20px;width:min(300px,90%)}
+#msg{line-height:1.3;height:5.2em;overflow:hidden}
+.tile.later{width:38px;height:38px;font-size:20px;opacity:.75}
+.ghost,.pts{position:fixed;display:grid;place-items:center;pointer-events:none;z-index:4;font-weight:700;font-size:28px}
+.ghost{border-radius:50%;color:#241b45}
+.pts{color:var(--ink);text-shadow:0 2px 6px #000}
+#over{background:var(--bg);overflow:auto;animation:fade .7s}
+#over>div{width:100%;max-width:420px;padding:16px;animation:drop .7s cubic-bezier(.3,1.5,.5,1)}
+.sc{margin:40px 0 8px;font-size:24px}
+.sc b{display:block;font-size:64px;line-height:1.1;color:var(--acc)}
+.sc>span{display:block;font-size:18px}
+#over h1{font-size:60px;line-height:1}
+#over .big{font-size:80px;font-weight:700;margin:14px 0 0;font-variant-numeric:tabular-nums;color:var(--acc)}
+#crown{animation:crown 1s .6s both cubic-bezier(.3,1.8,.5,1)}
+@keyframes crown{from{transform:scale(0) rotate(-40deg)}}
+@keyframes fade{from{opacity:0}}
+@keyframes drop{from{transform:translateY(-60vh) scale(.6)}}
+#game:not([hidden]){display:flex;flex-direction:column;min-height:calc(100vh - 32px)}
+@supports(height:100dvh){#game:not([hidden]){min-height:calc(100dvh - 32px)}}
+.half{flex:1 1 0;display:flex;flex-direction:column}
+.half.top{justify-content:flex-end}
+.sc{margin:0 0 4px}
+body{overflow-x:hidden}
+.sw{display:flex;justify-content:center;gap:10px}
+.sw button{width:38px;height:38px;border:3px solid #ffffff55}
+.sw button[aria-pressed="true"]{border-color:#fff;transform:scale(1.18)}
+.sc b.record{animation:rainbow 8s linear infinite}
+@keyframes rainbow{0%,100%{color:#ffe066}20%{color:#9dffb0}40%{color:#8ff3ff}60%{color:#cbbcff}80%{color:#ffb3d9}}
+.hs{position:fixed;top:calc(24px + env(safe-area-inset-top,0px));right:12px;display:flex;align-items:center;gap:5px;font-size:18px;font-weight:700}
+.hs{left:12px;right:auto!important}
+#grid button{font-size:clamp(30px,9vw,40px)}
+.ghost,.tile{font-size:34px}
+.tile.later{font-size:24px}
+.hs{font-size:24px!important}
+body,#over{background:var(--bg)}
+#grid button{background:#ffffff38;box-shadow:inset 0 0 0 2px #ffffff80}
+body,#over{color:#fff}
+#grid{padding:14px;border-radius:24px;background:#00000040;box-shadow:inset 0 6px 14px #00000080,inset 0 -2px 0 #ffffff30,0 2px 0 #ffffff30}
+#over{place-items:stretch center}
+#over>div{display:flex;flex-direction:column;align-items:center;min-height:100%;padding-top:calc(4vh + env(safe-area-inset-top,0px));padding-bottom:6vh}
+#over h1{color:#fff;margin-top:8px}
+#over .big{margin:auto 0 0;color:var(--acc)}
+#nb{margin:4px 0 auto}
+#over .btn{margin:8px 0;flex-shrink:0}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cluster">
+<meta name="theme-color" content="#3b1f6b">
+</head>
+<body>
+<main>
+<section id="home">
+<div class="bg" aria-hidden="true"><i style="left:6%;width:44px;--c:#8ee3c8;--t:14s;--d:-2s"></i><i style="left:20%;width:26px;--c:#ffc83d;--t:11s;--d:-7s"></i><i style="left:38%;width:58px;--c:#c59bff;--t:18s;--d:-11s"></i><i style="left:57%;width:30px;--c:#ff7fb0;--t:13s;--d:-4s"></i><i style="left:72%;width:48px;--c:#8fc7ff;--t:16s;--d:-9s"></i><i style="left:86%;width:34px;--c:#ff9a6b;--t:12s;--d:-1s"></i></div>
+<h1 class="logo" aria-label="Cluster"><span style="--c:#8ee3c8;--d:0.00s">C</span><span style="--c:#8fc7ff;--d:0.12s">L</span><span style="--c:#ffc83d;--d:0.24s">U</span><span style="--c:#ff9a6b;--d:0.36s">S</span><span style="--c:#ff7fb0;--d:0.48s">T</span><span style="--c:#c59bff;--d:0.60s">E</span><span style="--c:#a8e05f;--d:0.72s">R</span></h1>
+<p>Best score: <b id="hb">0</b></p>
+<button class="btn" id="playBtn">Play</button>
+<button class="btn" id="setBtn">Settings</button>
+</section>
+<section id="settings" hidden>
+<h1>Settings</h1>
+<button class="btn mus"></button>
+<button class="btn fx"></button>
+<button class="btn" id="vib"></button>
+<button class="btn" id="langBtn">Language</button>
+<button class="btn" id="colorBtn">Change color</button>
+<button class="btn" id="back">Back</button>
+</section>
+<section id="game" hidden>
+<div class="half top">
+<p class="sc"><b id="s">0</b></p><div class="hs" aria-label="High score"><svg viewBox="0 0 24 18" width="18" aria-hidden="true"><path d="M3 16 1 3l6 5 5-7 5 7 6-5-2 13z" fill="#ffd23f"/></svg><span id="b">0</span></div>
+<p aria-label="Next numbers"><span class="tile" id="n"></span> <span class="tile later" id="n2"></span> <span class="tile later" id="n3"></span></p>
+</div>
+<div id="grid"></div>
+<div class="half">
+<button id="undo" class="btn">Undo</button>
+<p id="msg" aria-live="polite"></p>
+</div>
+<button id="menuBtn" aria-label="Game menu">❚❚</button>
+</section>
+<section id="menu" hidden>
+<h1>Paused</h1>
+<button class="btn" id="resume">Resume</button>
+<button class="btn" id="reset">Reset</button>
+<button class="btn" id="pauseSet">Settings</button>
+<button class="btn" id="leave">Exit</button>
+</section>
+<section id="confirm" hidden>
+<h1>Reset?</h1>
+<p>Are you sure you want to reset?</p>
+<button class="btn" id="yes">Yes, reset</button>
+<button class="btn" id="no">No, go back</button>
+</section>
+<section id="colors" hidden>
+<h1>Colors</h1>
+<button class="btn" id="rand"></button>
+<p>Main color</p>
+<div class="sw" id="mainSw"></div>
+<p>Secondary color</p>
+<div class="sw" id="accSw"></div>
+<button class="btn" id="cback">Back</button>
+</section>
+<div id="over" role="dialog" aria-label="Game over" hidden><div>
+<div id="crown" hidden><svg viewBox="0 0 120 80" width="180" aria-label="Crown"><path d="M14 62 8 18l29 22L60 8l23 32 29-22-6 44z" fill="#ffd23f" stroke="#b9830a" stroke-width="4" stroke-linejoin="round"/><rect x="14" y="64" width="92" height="12" rx="5" fill="#ffb300"/><g fill="#fff"><circle cx="8" cy="16" r="6"/><circle cx="60" cy="8" r="7"/><circle cx="112" cy="16" r="6"/></g><circle cx="60" cy="50" r="7" fill="#ff5c8a"/></svg></div>
+<h1>GAME<br>OVER</h1>
+<p class="big" id="os">0</p>
+<p id="nb"></p>
+<button class="btn" id="share">Share</button>
+<button class="btn" id="restart">Restart</button>
+<button class="btn" id="homeBtn">Home</button>
+</div></div>
+</main>
+<script>
+const C=['#8ee3c8','#8fc7ff','#ffc83d','#ff9a6b','#ff7fb0','#c59bff','#a8e05f','#ff6b6b'];
+const color=v=>C[(v-1)%C.length];
+const G=document.getElementById('grid'),$=id=>document.getElementById(id);
+let a,next,score,busy,best=0,game=0,audio,tutorial=false,prev=null,used=false,later=[],prevBest=0;
+function tone(f,delay,len,peak){
+  const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime+delay;
+  o.frequency.value=f;
+  v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(peak,t+.025);v.gain.exponentialRampToValueAtTime(.001,t+len);
+  o.connect(v).connect(master);o.start(t);o.stop(t+len+.02);
+}
+function beep(f){if(!audio||fxOff)return;try{tone(f,0,.25,.15)}catch(e){}}
+try{best=+localStorage.getItem('grozd')||0}catch(e){}
+const rnd=()=>{const r=Math.random();return r<.6?1:r<.9?2:3};
+function clearSave(){try{localStorage.removeItem('cluster-save')}catch(e){}}
+function save(){if(tutorial||!a.some(Boolean)||a.every(Boolean))return;try{localStorage.setItem('cluster-save',JSON.stringify({a,next,score,used,later,prevBest}))}catch(e){}}
+function draw(pop){
+  save();
+  [...G.children].forEach((c,i)=>{c.textContent=a[i]||'';c.style.background=a[i]?color(a[i]):'';c.className=i===pop?'pop':'';c.setAttribute('aria-label',a[i]?'Cell '+a[i]:'Empty cell')});
+  $('s').textContent=score;$('s').classList.toggle('record',prevBest>0&&score>prevBest);$('undo').disabled=busy||used||!prev;$('undo').textContent=used?'Undo used':'Undo';$('b').textContent=best;
+  $('n').textContent=next;$('n').style.background=color(next);
+  later.forEach((v,i)=>{const t=$('n'+(i+2));t.textContent=v;t.style.background=color(v)});
+}
+function group(i){
+  const seen=new Set([i]),q=[i];
+  while(q.length){
+    const k=q.pop(),r=k/5|0,c=k%5;
+    for(const [y,x] of [[r-1,c],[r+1,c],[r,c-1],[r,c+1]]){
+      const j=y*5+x;
+      if(y>=0&&y<5&&x>=0&&x<5&&!seen.has(j)&&a[j]===a[i]){seen.add(j);q.push(j)}
+    }
+  }
+  return [...seen];
+}
+function fly(g,i,v,pts){
+  const q=Math.min(18,2+Math.sqrt(pts)/4);
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){const k=[0,-1,1,-.7,.7,-.3,0].map((k,n)=>({transform:`translate(${k*q}px,${(n%2?-1:1)*k*q/2}px)`}));document.querySelectorAll('.sc,.top p[aria-label],#grid,.half:not(.top),#menuBtn,.hs').forEach(el=>el.animate(k,{duration:220+q*10}))}
+  $('s').animate([{transform:'none'},{transform:'scale(1.18)',color:color(v+1),offset:.35},{transform:'none'}],{duration:500,easing:'ease-out'});
+  const to=G.children[i].getBoundingClientRect();
+  const ghost=(cls,text,r)=>{const d=document.createElement('div');d.className=cls;d.textContent=text;Object.assign(d.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});document.body.append(d);return d};
+  g.filter(j=>j!==i).forEach(j=>{
+    const r=G.children[j].getBoundingClientRect(),d=ghost('ghost',v,r);
+    d.style.background=color(v);
+    d.animate([{transform:'none'},{transform:`translate(${to.left-r.left}px,${to.top-r.top}px) scale(.5)`,opacity:.3}],{duration:220,easing:'ease-in'}).onfinish=()=>d.remove();
+  });
+  const p=ghost('pts','+'+pts,to);
+  p.animate([{transform:'none',opacity:1},{transform:'translateY(-48px)',opacity:0}],{duration:800,easing:'ease-out'}).onfinish=()=>p.remove();
+}
+let vibOff=false;
+try{vibOff=localStorage.getItem('cluster-vib')==='0'}catch(e){}
+function buzz(ms){if(!vibOff&&navigator.vibrate)navigator.vibrate(ms)}
+function vibLabel(){$('vib').textContent=vibOff?'Vibration: off':'Vibration: on'}
+$('vib').onclick=()=>{vibOff=!vibOff;try{localStorage.setItem('cluster-vib',vibOff?'0':'1')}catch(e){}vibLabel();buzz(40)};
+vibLabel();
+function reward(chain,size,v){
+  if(!audio||fxOff)return;
+  const lv=Math.min(3,(chain-1)+(size-3)+(v>=3?1:0)+(v>=5?1:0));
+  const f=392*Math.pow(2,Math.min(chain-1,5)*2/12);
+  const notes=[[1,1.26,1.5],[1,1.26,1.5,2],[1,1.5,2,2.52,3],[1,1.26,1.5,2,1.5,2,2.52,3,4]][lv];
+  tone(f/4,0,.25+lv*.1,.2+lv*.03);
+  notes.forEach((m,n)=>tone(f*m,n*.07,.25,.13));
+  const end=notes.length*.07;
+  if(lv>0)tone(f*4,end,.5,.04);
+  if(lv>1)[2,2.52,3].forEach(m=>tone(f*m,end,.7+lv*.15,.07));
+  if(lv>2){tone(f/2,end,1.1,.18);[5.04,6,8].forEach((m,n)=>tone(f*m,end+.1+n*.09,.4,.03))}
+}
+async function play(i){
+  if(busy)return;
+  if(a[i]||(tutorial&&i!==STEPS[tutorial-1].cell))return;
+  const wasTutorial=tutorial;
+  if(tutorial)G.children[i].style.outline='';
+  prev=wasTutorial?null:{a:[...a],next,score,later:[...later]};
+  busy=true;const g0=game;
+  a[i]=next;score+=a[i];draw(i);beep(300);buzz(15);
+  let chain=0,g;
+  while((g=group(i)).length>=3){
+    await new Promise(r=>setTimeout(r,260));
+    if(g0!==game)return;
+    chain++;
+    reward(chain,g.length,a[i]);buzz(30+chain*20);
+    const v=a[i];
+    fly(g,i,v,Math.round(v*g.length*(1+(g.length-3)/4)*10*chain));
+    g.forEach(j=>a[j]=0);a[i]=v+1;
+    score+=Math.round(v*g.length*(1+(g.length-3)/4)*10*chain);draw(i);
+    $('msg').textContent=chain>1?'Chain reaction ×'+chain+'!':'Merged!';
+  }
+  if(score>best){best=score;try{localStorage.setItem('grozd',best)}catch(e){}}
+  next=later.shift();later.push(rnd());
+  draw();
+  if(a.every(Boolean))gameOver();
+  if(wasTutorial){
+    await new Promise(r=>setTimeout(r,900));
+    if(g0!==game)return;
+    if(wasTutorial<STEPS.length)step_(wasTutorial+1);
+    else{tutorial=false;try{localStorage.setItem('cluster-tutorial2','1')}catch(e){}save();$('msg').textContent='You are ready! The game ends when the board is full. You can Undo once per game.'}
+  }
+  busy=false;draw();
+}
+function start(){clearSave();[...G.children].forEach(c=>c.style.outline='');game++;a=Array(25).fill(0);next=rnd();later=[rnd(),rnd()];score=0;prevBest=best;busy=false;tutorial=false;prev=null;used=false;$('msg').textContent='Click an empty cell. Match 3 or more!';draw()}
+for(let i=0;i<25;i++){const b=document.createElement('button');b.onclick=()=>play(i);G.append(b)}
+const vol=40;
+let musicOff=false,fxOff=false,master,step=0;
+try{musicOff=localStorage.getItem('cluster-music')==='0';fxOff=localStorage.getItem('cluster-fx')==='0'}catch(e){}
+function sound(){
+  if(master)master.gain.value=vol/100;
+  document.querySelectorAll('.mus').forEach(b=>b.textContent=musicOff?'Music: off':'Music: on');
+  document.querySelectorAll('.fx').forEach(b=>b.textContent=fxOff?'Effects: off':'Effects: on');
+  try{localStorage.setItem('cluster-music',musicOff?'0':'1');localStorage.setItem('cluster-fx',fxOff?'0':'1')}catch(e){}
+}
+function initAudio(){
+  try{
+    if(!audio){audio=new AudioContext();master=audio.createGain();master.connect(audio.destination);setInterval(music,450);sound()}
+    audio.resume();
+  }catch(e){}
+}
+function music(){
+  if(document.hidden||musicOff||audio.state!=='running'||!$('over').hidden)return;
+  const mel=[523,659,784,659,587,698,880,698,440,523,659,523,494,587,784,587];
+  tone(mel[step%16],0,.7,.022);
+  if(step%4===0)tone([131,147,110,98][step/4%4],0,1.9,.05);
+  step++;
+}
+function gameOver(){
+  clearSave();
+  const record=score>prevBest,t0=performance.now();
+  $('crown').hidden=!record;
+  $('os').textContent=0;
+  const count=t=>{const p=Math.min(1,Math.max(0,(t-t0-600)/1600));$('os').textContent=Math.round(score*(1-(1-p)**3));if(p<1&&!$('over').hidden)requestAnimationFrame(count)};
+  requestAnimationFrame(count);
+  $('nb').textContent=record?'New best score!':'Best: '+best;
+  $('over').hidden=false;shareLabel();
+  if(audio&&!fxOff)[392,330,262,196].forEach((f,i)=>tone(f,i*.28,i===3?1.2:.4,.16));
+  buzz([200,100,400]);
+}
+const STEPS=[
+  {cell:12,next:1,add:{11:1,13:1},text:'1/3: Tap the marked cell. 3 or more touching matches merge into a bigger number!'},
+  {cell:17,next:1,add:{16:1,18:1,22:2},text:'2/3: Chain reaction! This merge makes a 2, which merges again. Chains score much more.'},
+  {cell:12,next:3,add:{11:3},text:'3/3: Matches can bend around corners, but diagonals do not count. Tap the marked cell.'}
+];
+function step_(n){
+  const t=STEPS[n-1];tutorial=n;
+  for(const k in t.add)a[k]=t.add[k];
+  next=t.next;if(n===1)later=[1,3];draw();
+  G.children[t.cell].style.outline='4px dashed var(--acc)';
+  $('msg').textContent=t.text;
+}
+function lesson(){
+  let seen=false;try{seen=localStorage.getItem('cluster-tutorial2')==='1'}catch(e){}
+  if(!seen)step_(1);
+}
+function show(id){$('over').hidden=true;['home','settings','game','menu','confirm','colors'].forEach(x=>$(x).hidden=x!==id);$('hb').textContent=best}
+$('playBtn').onclick=()=>{initAudio();start();lesson();show('game')};
+let backTo='home';
+$('setBtn').onclick=()=>{backTo='home';show('settings')};
+$('pauseSet').onclick=()=>{backTo='menu';show('settings')};
+$('back').onclick=()=>show(backTo);
+$('menuBtn').onclick=()=>show('menu');
+$('resume').onclick=()=>{initAudio();show('game')};
+$('reset').onclick=()=>show('confirm');
+$('no').onclick=()=>show('menu');
+$('yes').onclick=()=>{start();lesson();show('game')};
+$('leave').onclick=()=>{game++;clearSave();show('home')};
+$('undo').onclick=()=>{if(busy||used||!prev)return;a=prev.a;next=prev.next;score=prev.score;later=prev.later;prev=null;used=true;$('msg').textContent='Move undone.';draw()};
+function paint(c){const r=document.documentElement.style;r.setProperty('--bg',`hsl(${c[0]} 55% 21%)`);r.setProperty('--acc',`hsl(${c[1]} 95% 72%)`)}
+function newColors(){
+  if(pick)return;
+  const h=Math.random()*360|0,c=[h,(h+90+(Math.random()*180|0))%360];
+  paint(c);try{localStorage.setItem('cluster-colors',JSON.stringify(c))}catch(e){}
+}
+try{const c=JSON.parse(localStorage.getItem('cluster-colors'));if(c)paint(c)}catch(e){}
+const MAIN=['#3b1f6b','#132f5c','#0b4a4c','#1f4a2c','#661a38','#262933'],ACC=['#ffd23f','#7cf0c4','#8ed8ff','#ffa08c','#ffa8d5','#f4f1ff'];
+let pick=null;
+try{const p=JSON.parse(localStorage.getItem('cluster-pick'));if(p&&MAIN[p[0]]&&ACC[p[1]])pick=p}catch(e){}
+function applyPick(){
+  if(pick){const r=document.documentElement.style;r.setProperty('--bg',MAIN[pick[0]]);r.setProperty('--acc',ACC[pick[1]])}
+  $('rand').textContent=pick?'Random colors: off':'Random colors: on';
+  [['mainSw',0],['accSw',1]].forEach(([id,k])=>[...$(id).children].forEach((b,j)=>b.setAttribute('aria-pressed',!!pick&&pick[k]===j)));
+  try{localStorage.setItem('cluster-pick',JSON.stringify(pick))}catch(e){}
+}
+[['mainSw',MAIN,0],['accSw',ACC,1]].forEach(([id,list,k])=>list.forEach((hex,j)=>{
+  const b=document.createElement('button');b.style.background=hex;b.setAttribute('aria-label',(k?'Secondary color ':'Main color ')+(j+1));
+  b.onclick=()=>{pick=pick?[...pick]:[0,0];pick[k]=j;applyPick()};$(id).append(b);
+}));
+$('rand').onclick=()=>{if(pick){pick=null;newColors()}else pick=[0,0];applyPick()};
+$('colorBtn').onclick=()=>show('colors');
+$('cback').onclick=()=>show('settings');
+applyPick();
+const SHARE={en:'Share',zh:'分享',es:'Compartir',fr:'Partager',pt:'Partilhar',ru:'Поделиться',de:'Teilen',ja:'共有',tr:'Paylaş',it:'Condividi',pl:'Udostępnij',nl:'Delen',hr:'Podijeli',sl:'Deli'};
+function shareLabel(){$('share').textContent=SHARE[document.documentElement.lang]||SHARE.en}
+$('share').onclick=async()=>{
+  const text='Cluster 🏆 '+score+' 💪?';
+  try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e.name==='AbortError')return}
+  try{await navigator.clipboard.writeText(text);$('share').textContent='✓'}catch(e){$('share').textContent=text}
+};
+$('restart').onclick=()=>{newColors();start();show('game')};
+$('homeBtn').onclick=()=>{newColors();show('home')};
+document.addEventListener('visibilitychange',()=>{
+  if(!document.hidden)return;
+  if(!$('game').hidden&&$('over').hidden)show('menu');
+  if(audio)audio.suspend();
+});
+document.querySelectorAll('.mus').forEach(b=>b.onclick=()=>{musicOff=!musicOff;initAudio();sound()});
+document.querySelectorAll('.fx').forEach(b=>b.onclick=()=>{fxOff=!fxOff;initAudio();sound()});
+sound();
+function click_(){if(!audio||fxOff)return;try{const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;o.type='triangle';o.frequency.setValueAtTime(240,t);o.frequency.exponentialRampToValueAtTime(110,t+.09);v.gain.setValueAtTime(0,t);v.gain.linearRampToValueAtTime(.32,t+.008);v.gain.exponentialRampToValueAtTime(.001,t+.13);o.connect(v).connect(master);o.start(t);o.stop(t+.14)}catch(e){}}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!G.contains(b)){initAudio();beep(520);buzz(10)}});
+document.addEventListener('pointerdown',()=>{if(audio)audio.resume()});
+let saved=null;
+try{saved=JSON.parse(localStorage.getItem('cluster-save'))}catch(e){}
+start();
+if(saved&&Array.isArray(saved.a)&&saved.a.length===25){a=saved.a;next=saved.next;score=saved.score;used=!!saved.used;later=saved.later||later;prevBest=saved.prevBest??prevBest;draw();show('menu')}
+else show('home');
+</script>
+<div id="lang" hidden><div id="lpick"><h2 id="ltitle"></h2><div id="langs"></div><button class="btn" id="lgo"></button></div><div id="lask" hidden><h2 id="lsure"></h2><button class="btn" id="lyes"></button><button class="btn" id="lno"></button></div></div>
+<style>
+#lang{position:fixed;inset:0;z-index:20;background:var(--bg);overflow:auto;text-align:center;padding:calc(24px + env(safe-area-inset-top,0px)) 16px 24px}
+#langs{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:380px;margin:auto}
+#langs button{border-radius:14px;padding:11px;font-size:19px;background:var(--acc)}
+#langs button[aria-pressed="true"]{outline:4px solid #fff;font-weight:700}
+#msg{height:6.6em;font-size:16px}
+</style>
+<script>
+(()=>{
+const EN="Play|Settings|Best score:|Back|Change color|Colors|Main color|Secondary color|Random colors: on|Random colors: off|Music: on|Music: off|Effects: on|Effects: off|Vibration: on|Vibration: off|Paused|Resume|Reset|Exit|Reset?|Are you sure you want to reset?|Yes, reset|No, go back|GAME|OVER|Restart|Home|New best score!|Best: #|Undo|Undo used|Move undone.|Click an empty cell. Match # or more!|Merged!|Chain reaction ×#!|#/#: Tap the marked cell. # or more touching matches merge into a bigger number!|#/#: Chain reaction! This merge makes a #, which merges again. Chains score much more.|#/#: Matches can bend around corners, but diagonals do not count. Tap the marked cell.|You are ready! The game ends when the board is full. You can Undo once per game.|Language".split('|');
+const L={
+en:['English'],
+hr:['Hrvatski',"Igraj|Postavke|Rekord:|Natrag|Promijeni boju|Boje|Glavna boja|Sporedna boja|Nasumične boje: da|Nasumične boje: ne|Glazba: da|Glazba: ne|Efekti: da|Efekti: ne|Vibracija: da|Vibracija: ne|Pauza|Nastavi|Ispočetka|Izlaz|Ispočetka?|Sigurno želiš krenuti ispočetka?|Da, kreni|Ne, natrag|KRAJ|IGRE|Nova igra|Početna|Novi rekord!|Rekord: #|Poništi|Poništeno|Potez je poništen.|Klikni prazno polje. Spoji # ili više!|Spojeno!|Lančana reakcija ×#!|#/#: Dodirni označeno polje. # ili više istih koji se dodiruju spajaju se u veći broj!|#/#: Lančana reakcija! Ovo spajanje daje #, koji se opet spaja. Lanci nose puno više bodova.|#/#: Spajanje može ići preko kuta, ali ne dijagonalno. Dodirni označeno polje.|Sve znaš! Igra završava kad se ploča napuni. Jednom po igri možeš poništiti potez.|Jezik"],
+de:['Deutsch',"Spielen|Einstellungen|Rekord:|Zurück|Farbe ändern|Farben|Hauptfarbe|Zweitfarbe|Zufallsfarben: an|Zufallsfarben: aus|Musik: an|Musik: aus|Effekte: an|Effekte: aus|Vibration: an|Vibration: aus|Pause|Weiter|Neustart|Beenden|Neustart?|Wirklich neu starten?|Ja, neu starten|Nein, zurück|SPIEL|VORBEI|Nochmal|Startseite|Neuer Rekord!|Rekord: #|Rückgängig|Schon benutzt|Zug zurückgenommen.|Tippe auf ein leeres Feld. Verbinde # oder mehr!|Verbunden!|Kettenreaktion ×#!|#/#: Tippe auf das markierte Feld. # oder mehr gleiche Nachbarn werden zu einer größeren Zahl!|#/#: Kettenreaktion! Es entsteht eine #, die erneut verschmilzt. Ketten bringen viel mehr Punkte.|#/#: Gruppen dürfen um die Ecke gehen, aber nicht diagonal. Tippe auf das markierte Feld.|Du bist bereit! Das Spiel endet, wenn das Feld voll ist. Ein Zug pro Spiel ist widerrufbar.|Sprache"],
+es:['Español',"Jugar|Ajustes|Récord:|Atrás|Cambiar color|Colores|Color principal|Color secundario|Colores al azar: sí|Colores al azar: no|Música: sí|Música: no|Efectos: sí|Efectos: no|Vibración: sí|Vibración: no|Pausa|Continuar|Reiniciar|Salir|¿Reiniciar?|¿Seguro que quieres reiniciar?|Sí, reiniciar|No, volver|FIN DEL|JUEGO|Otra vez|Inicio|¡Nuevo récord!|Récord: #|Deshacer|Ya usado|Jugada deshecha.|Toca una casilla vacía. ¡Une # o más!|¡Unidos!|¡Reacción en cadena ×#!|#/#: Toca la casilla marcada. ¡# o más iguales juntos forman un número mayor!|#/#: ¡Reacción en cadena! Sale un #, que vuelve a unirse. Las cadenas dan muchos más puntos.|#/#: Los grupos pueden doblar esquinas, pero no en diagonal. Toca la casilla marcada.|¡Listo! La partida termina al llenarse el tablero. Puedes deshacer una vez por partida.|Idioma"],
+fr:['Français',"Jouer|Réglages|Record :|Retour|Changer de couleur|Couleurs|Couleur principale|Couleur secondaire|Couleurs au hasard : oui|Couleurs au hasard : non|Musique : oui|Musique : non|Effets : oui|Effets : non|Vibration : oui|Vibration : non|Pause|Reprendre|Recommencer|Quitter|Recommencer ?|Voulez-vous vraiment recommencer ?|Oui, recommencer|Non, retour|PARTIE|TERMINÉE|Rejouer|Accueil|Nouveau record !|Record : #|Annuler|Déjà utilisé|Coup annulé.|Touchez une case vide. Réunissez-en # ou plus !|Fusion !|Réaction en chaîne ×# !|#/# : Touchez la case marquée. # nombres identiques voisins ou plus fusionnent !|#/# : Réaction en chaîne ! On obtient un #, qui fusionne encore. Les chaînes rapportent plus.|#/# : Les groupes peuvent tourner, mais pas en diagonale. Touchez la case marquée.|Vous êtes prêt ! La partie finit quand la grille est pleine. Une annulation par partie.|Langue"],
+it:['Italiano',"Gioca|Impostazioni|Record:|Indietro|Cambia colore|Colori|Colore principale|Colore secondario|Colori casuali: sì|Colori casuali: no|Musica: sì|Musica: no|Effetti: sì|Effetti: no|Vibrazione: sì|Vibrazione: no|Pausa|Riprendi|Ricomincia|Esci|Ricominciare?|Vuoi davvero ricominciare?|Sì, ricomincia|No, torna|PARTITA|FINITA|Riprova|Home|Nuovo record!|Record: #|Annulla|Già usato|Mossa annullata.|Tocca una casella vuota. Uniscine # o più!|Uniti!|Reazione a catena ×#!|#/#: Tocca la casella segnata. # o più uguali vicini diventano un numero più grande!|#/#: Reazione a catena! Nasce un #, che si unisce ancora. Le catene danno più punti.|#/#: I gruppi possono fare angoli, ma non in diagonale. Tocca la casella segnata.|Sei pronto! La partita finisce a griglia piena. Puoi annullare una volta a partita.|Lingua"],
+pt:['Português',"Jogar|Definições|Recorde:|Voltar|Mudar cor|Cores|Cor principal|Cor secundária|Cores aleatórias: sim|Cores aleatórias: não|Música: sim|Música: não|Efeitos: sim|Efeitos: não|Vibração: sim|Vibração: não|Pausa|Continuar|Reiniciar|Sair|Reiniciar?|Quer mesmo reiniciar?|Sim, reiniciar|Não, voltar|FIM DE|JOGO|De novo|Início|Novo recorde!|Recorde: #|Anular|Já usado|Jogada anulada.|Toque numa casa vazia. Junte # ou mais!|Juntos!|Reação em cadeia ×#!|#/#: Toque na casa marcada. # ou mais iguais juntos formam um número maior!|#/#: Reação em cadeia! Surge um #, que se junta outra vez. Cadeias dão mais pontos.|#/#: Os grupos podem dobrar cantos, mas não na diagonal. Toque na casa marcada.|Está pronto! O jogo acaba com o tabuleiro cheio. Pode anular uma vez por jogo.|Idioma"],
+nl:['Nederlands',"Spelen|Instellingen|Record:|Terug|Kleur wijzigen|Kleuren|Hoofdkleur|Tweede kleur|Willekeurige kleuren: aan|Willekeurige kleuren: uit|Muziek: aan|Muziek: uit|Effecten: aan|Effecten: uit|Trillen: aan|Trillen: uit|Pauze|Verder|Opnieuw|Stoppen|Opnieuw?|Weet je zeker dat je opnieuw wilt?|Ja, opnieuw|Nee, terug|SPEL|VOORBIJ|Nog eens|Start|Nieuw record!|Record: #|Ongedaan|Al gebruikt|Zet teruggedraaid.|Tik op een leeg vak. Verbind er # of meer!|Samengevoegd!|Kettingreactie ×#!|#/#: Tik op het gemarkeerde vak. # of meer gelijke buren worden een hoger getal!|#/#: Kettingreactie! Er ontstaat een #, die weer samensmelt. Kettingen leveren meer op.|#/#: Groepen mogen een hoek maken, maar niet schuin. Tik op het gemarkeerde vak.|Je bent klaar! Het spel eindigt als het bord vol is. Eén zet per spel kan terug.|Taal"],
+pl:['Polski',"Graj|Ustawienia|Rekord:|Wstecz|Zmień kolor|Kolory|Kolor główny|Kolor dodatkowy|Losowe kolory: tak|Losowe kolory: nie|Muzyka: tak|Muzyka: nie|Efekty: tak|Efekty: nie|Wibracje: tak|Wibracje: nie|Pauza|Wznów|Od nowa|Wyjdź|Od nowa?|Na pewno zacząć od nowa?|Tak, od nowa|Nie, wróć|KONIEC|GRY|Jeszcze raz|Start|Nowy rekord!|Rekord: #|Cofnij|Już użyte|Ruch cofnięty.|Dotknij pustego pola. Połącz # lub więcej!|Połączone!|Reakcja łańcuchowa ×#!|#/#: Dotknij zaznaczonego pola. # lub więcej takich samych obok siebie daje większą liczbę!|#/#: Reakcja łańcuchowa! Powstaje #, która znów się łączy. Łańcuchy dają więcej punktów.|#/#: Grupy mogą skręcać, ale nie po skosie. Dotknij zaznaczonego pola.|Gotowe! Gra kończy się, gdy plansza jest pełna. Możesz cofnąć raz na grę.|Język"],
+sl:['Slovenščina',"Igraj|Nastavitve|Rekord:|Nazaj|Spremeni barvo|Barve|Glavna barva|Druga barva|Naključne barve: da|Naključne barve: ne|Glasba: da|Glasba: ne|Učinki: da|Učinki: ne|Vibriranje: da|Vibriranje: ne|Premor|Nadaljuj|Znova|Izhod|Znova?|Res želiš začeti znova?|Da, znova|Ne, nazaj|KONEC|IGRE|Še enkrat|Domov|Nov rekord!|Rekord: #|Razveljavi|Porabljeno|Poteza razveljavljena.|Tapni prazno polje. Združi # ali več!|Združeno!|Verižna reakcija ×#!|#/#: Tapni označeno polje. # ali več enakih sosedov se združi v večje število!|#/#: Verižna reakcija! Nastane #, ki se spet združi. Verige prinesejo več točk.|#/#: Skupine lahko zavijejo, a ne diagonalno. Tapni označeno polje.|Pripravljen si! Igra se konča, ko je plošča polna. Enkrat na igro lahko razveljaviš.|Jezik"],
+tr:['Türkçe',"Oyna|Ayarlar|Rekor:|Geri|Rengi değiştir|Renkler|Ana renk|İkinci renk|Rastgele renk: açık|Rastgele renk: kapalı|Müzik: açık|Müzik: kapalı|Efekt: açık|Efekt: kapalı|Titreşim: açık|Titreşim: kapalı|Duraklatıldı|Devam|Sıfırla|Çık|Sıfırlansın mı?|Sıfırlamak istediğine emin misin?|Evet, sıfırla|Hayır, geri dön|OYUN|BİTTİ|Tekrar|Ana sayfa|Yeni rekor!|Rekor: #|Geri al|Kullanıldı|Hamle geri alındı.|Boş bir kareye dokun. # veya fazlasını birleştir!|Birleşti!|Zincirleme ×#!|#/#: İşaretli kareye dokun. Yan yana # veya daha fazla aynı sayı birleşir!|#/#: Zincirleme! Oluşan # yeniden birleşir. Zincirler çok daha fazla puan verir.|#/#: Gruplar köşe dönebilir ama çapraz sayılmaz. İşaretli kareye dokun.|Hazırsın! Tahta dolunca oyun biter. Oyun başına bir hamle geri alabilirsin.|Dil"],
+ru:['Русский',"Играть|Настройки|Рекорд:|Назад|Сменить цвет|Цвета|Основной цвет|Второй цвет|Случайные цвета: да|Случайные цвета: нет|Музыка: да|Музыка: нет|Эффекты: да|Эффекты: нет|Вибрация: да|Вибрация: нет|Пауза|Продолжить|Заново|Выйти|Заново?|Точно начать заново?|Да, заново|Нет, назад|ИГРА|ОКОНЧЕНА|Ещё раз|Главная|Новый рекорд!|Рекорд: #|Отменить|Использовано|Ход отменён.|Нажмите на пустую клетку. Соберите # или больше!|Объединено!|Цепная реакция ×#!|#/#: Нажмите на отмеченную клетку. # и более одинаковых рядом дают число больше!|#/#: Цепная реакция! Получается #, и оно снова объединяется. Цепи дают больше очков.|#/#: Группы могут идти углом, но не по диагонали. Нажмите на отмеченную клетку.|Готово! Игра кончается, когда поле заполнено. Один раз за игру можно отменить ход.|Язык"],
+zh:['中文',"开始|设置|最高分：|返回|更换颜色|颜色|主色|副色|随机颜色：开|随机颜色：关|音乐：开|音乐：关|音效：开|音效：关|震动：开|震动：关|已暂停|继续|重置|退出|重置？|确定要重置吗？|确定重置|不，返回|游戏|结束|再来一局|主页|新纪录！|最高分：#|撤销|已撤销过|已撤销。|点击空格，连接#个或更多！|合并！|连锁反应 ×#！|#/#：点击标记的格子。#个或更多相邻的相同数字会合成更大的数字！|#/#：连锁反应！合成的#会再次合并，连锁得分更高。|#/#：可以拐弯相连，但斜角不算。点击标记的格子。|准备好了！棋盘填满时游戏结束。每局可撤销一次。|语言"],
+ja:['日本語',"プレイ|設定|最高記録：|戻る|色を変える|色|メインカラー|サブカラー|ランダム色：オン|ランダム色：オフ|音楽：オン|音楽：オフ|効果音：オン|効果音：オフ|振動：オン|振動：オフ|一時停止|再開|リセット|終了|リセット？|本当にリセットしますか？|はい|いいえ、戻る|ゲーム|オーバー|もう一度|ホーム|新記録！|最高：#|元に戻す|使用済み|一手戻しました。|空きマスをタップ。#個以上つなげよう！|合体！|連鎖 ×#！|#/#：印のマスをタップ。隣り合う同じ数が#個以上で大きな数になります！|#/#：連鎖！できた#がさらに合体します。連鎖は高得点です。|#/#：曲がってつながってもOK。斜めは無効です。印のマスをタップ。|準備完了！盤が埋まると終了です。1ゲームに1回戻せます。|言語"]};
+let lang='en',seen=null;try{seen=localStorage.getItem('cluster-lang')}catch(e){}
+if(L[seen])lang=seen;
+const main=document.querySelector('main'),box=document.getElementById('lang');
+function run(){
+  const w=document.createTreeWalker(main,NodeFilter.SHOW_TEXT);let n;
+  while(n=w.nextNode()){
+    if(n.data!==n.out)n.en=n.data;
+    const t=n.en.trim(),nums=t.match(/\d+/g)||[],i=EN.indexOf(t.replace(/\d+/g,'#'));
+    let out=n.en;
+    if(i>=0&&lang!=='en'){let k=0;out=n.en.replace(t,L[lang][1].split('|')[i].replace(/#(?!\/?$)|#/g,()=>nums[k++]??''))}
+    n.out=out;if(n.data!==out)n.data=out;
+  }
+}
+new MutationObserver(run).observe(main,{subtree:true,childList:true,characterData:true});
+const ORDER='en zh es fr pt ru de ja tr it pl nl hr sl'.split(' ');
+const P={en:'Choose your language|Continue|Are you sure you want this language?|Yes|No',zh:'选择语言|继续|确定要选择这种语言吗？|是|否',es:'Elige tu idioma|Continuar|¿Seguro que quieres este idioma?|Sí|No',fr:'Choisissez votre langue|Continuer|Voulez-vous vraiment cette langue ?|Oui|Non',pt:'Escolha o idioma|Continuar|Quer mesmo este idioma?|Sim|Não',ru:'Выберите язык|Далее|Вы уверены, что хотите этот язык?|Да|Нет',de:'Sprache wählen|Weiter|Möchtest du wirklich diese Sprache?|Ja|Nein',ja:'言語を選んでください|次へ|この言語でよろしいですか？|はい|いいえ',tr:'Dilini seç|Devam|Bu dili istediğine emin misin?|Evet|Hayır',it:'Scegli la lingua|Continua|Vuoi davvero questa lingua?|Sì|No',pl:'Wybierz język|Dalej|Na pewno chcesz ten język?|Tak|Nie',nl:'Kies je taal|Doorgaan|Weet je zeker dat je deze taal wilt?|Ja|Nee',hr:'Izaberite jezik|Nastavi|Jeste li sigurni da želite ovaj jezik?|Da|Ne',sl:'Izberite jezik|Nadaljuj|Ste prepričani, da želite ta jezik?|Da|Ne'};
+const q=id=>document.getElementById(id);
+let chosen=lang;
+function pickText(){
+  const t=P[chosen].split('|');
+  ['ltitle','lgo','lsure','lyes','lno'].forEach((id,i)=>q(id).textContent=t[i]);
+  [...q('langs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===chosen));
+}
+function step2(on){q('lask').hidden=!on;q('lpick').hidden=on}
+ORDER.forEach(c=>{const b=document.createElement('button');b.textContent=L[c][0];b.dataset.c=c;b.onclick=()=>{chosen=c;pickText()};q('langs').append(b)});
+q('lgo').onclick=()=>q('lyes').onclick();
+q('lno').onclick=()=>step2(false);
+q('lyes').onclick=()=>{lang=chosen;document.documentElement.lang=lang;try{localStorage.setItem('cluster-lang',lang)}catch(e){}box.hidden=true;step2(false);run()};
+q('langBtn').onclick=()=>{chosen=lang;pickText();step2(false);box.hidden=false};
+pickText();run();box.hidden=!!L[seen];
+})();
+</script>
+<style>
+#home{padding-top:6vh}
+#home>:not(.bg){position:relative;z-index:1}
+.bg{position:fixed;inset:0;overflow:hidden;pointer-events:none}
+.bg i{position:absolute;bottom:-70px;aspect-ratio:1;border-radius:50%;background:var(--c);opacity:.3;animation:float var(--t) var(--d) linear infinite}
+@keyframes float{to{transform:translateY(-120vh)}}
+.logo{display:flex;justify-content:center;gap:4px;margin-bottom:28px}
+.logo span{display:grid;place-items:center;width:clamp(36px,11.5vw,50px);aspect-ratio:1;border-radius:50%;background:var(--c);color:#241b45;font-size:clamp(22px,7vw,32px);box-shadow:inset 0 -5px 0 #0003,0 6px 14px #0006;animation:bob 2.4s var(--d) ease-in-out infinite}
+.logo span:nth-child(even){margin-top:18px}
+@keyframes bob{50%{transform:translateY(-9px)}}
+#home p{display:inline-block;background:#0004;border-radius:30px;padding:10px 22px;margin:0 0 24px}
+#home p b{font-size:28px;color:var(--acc);margin-left:6px}
+#playBtn{width:240px;font-size:32px;padding:18px;border-radius:40px;box-shadow:0 7px 0 #0005}
+#playBtn:active{transform:translateY(5px);box-shadow:0 2px 0 #0005}
+@media(prefers-reduced-motion:reduce){.bg,.logo span{animation:none}.bg{display:none}}
+</style>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})</script>
+</body>
+</html>
