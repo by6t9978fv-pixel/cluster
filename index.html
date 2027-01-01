@@ -30,7 +30,7 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;-webkit
 #grid button{padding:0;min-width:0}
 @media(max-height:620px){main{padding-top:6px}h1{font-size:30px}p{margin:6px 0}#grid{margin:8px 0;gap:6px}.tile{width:40px;height:40px;font-size:22px}.btn{margin:8px auto;padding:8px}}
 #menuBtn{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:12px;width:48px;height:48px;border-radius:12px;background:var(--acc);font-size:20px}
-:root{--bg:#3b1f6b;--ink:#fff;--cell:#ffffff24;--acc:#ffd23f}
+:root{--bg:#53565f;--ink:#fff;--cell:#ffffff24;--acc:#ffffff}
 h1{color:var(--acc)}
 #over{position:fixed;inset:0;display:grid;place-items:center;background:#000a;z-index:5}
 #over>div{background:var(--bg);border-radius:20px;padding:20px;width:min(300px,90%)}
@@ -82,7 +82,7 @@ body,#over{color:#fff}
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Cluster">
-<meta name="theme-color" content="#3b1f6b">
+<meta name="theme-color" content="#53565f">
 </head>
 <body>
 <main>
@@ -92,6 +92,7 @@ body,#over{color:#fff}
 <p>Best score: <b id="hb">0</b></p>
 <button class="btn" id="playBtn">Play</button>
 <button class="btn" id="setBtn">Settings</button>
+<div id="bl"></div>
 </section>
 <section id="settings" hidden>
 <h1>Settings</h1>
@@ -158,9 +159,9 @@ function tone(f,delay,len,peak){
 }
 function beep(f){if(!audio||fxOff)return;try{tone(f,0,.25,.15)}catch(e){}}
 try{best=+localStorage.getItem('grozd')||0}catch(e){}
-const rnd=()=>{const r=Math.random(),one=Math.max(.35,.6-.07*(level-1));return r<one?1:r<one+.3?2:3};
+const rnd=()=>{if(level>7&&Math.random()<.01)return 4;const r=Math.random();return r<.6?1:r<.9?2:3};
 function clearSave(){try{localStorage.removeItem('cluster-save')}catch(e){}}
-function save(){if(tutorial||!a.some(Boolean)||a.every(Boolean))return;try{localStorage.setItem('cluster-save',JSON.stringify({a,next,score,used,later,prevBest,level,turn}))}catch(e){}}
+function save(){if(tutorial||!a.some(Boolean)||a.every(Boolean)||!$('over').hidden)return;try{localStorage.setItem('cluster-save',JSON.stringify({a,next,score,used,later,prevBest,level,turn}))}catch(e){}}
 function draw(pop){
   save();
   [...G.children].forEach((c,i)=>{c.textContent=a[i]<0?'✖':a[i]||'';c.style.background=a[i]<0?'#8d93a3':a[i]?color(a[i]):'';c.className=i===pop?'pop':'';c.setAttribute('aria-label',a[i]?'Cell '+a[i]:'Empty cell')});
@@ -220,6 +221,20 @@ function reward(chain,size,v){
   if(lv>1)[2,2.52,3].forEach(m=>tone(f*m,end,.7+lv*.15,.07));
   if(lv>2){tone(f/2,end,1.1,.18);[5.04,6,8].forEach((m,n)=>tone(f*m,end+.1+n*.09,.4,.03))}
 }
+function after(b,i,v){
+  const keep=a;a=[...b];a[i]=v;let g;
+  while((g=group(i)).length>=3){
+    const x=a[i];
+    g.forEach(j=>[j-5,j+5,j%5?j-1:-1,j%5<4?j+1:-1].forEach(k=>{if(a[k]===-1)a[k]=0}));
+    g.forEach(j=>a[j]=0);a[i]=x+1;
+  }
+  if(a[i]>=6)a[i]=0;
+  const out=a;a=keep;return out;
+}
+function alive(b,q){
+  if(!q.length)return true;
+  return b.some((v,i)=>{if(v)return false;const c=after(b,i,q[0]);return c.includes(0)&&alive(c,q.slice(1))});
+}
 async function play(i){
   if(busy)return;
   if(a[i]||(tutorial&&i!==STEPS[tutorial-1].cell))return;
@@ -227,7 +242,8 @@ async function play(i){
   if(tutorial)G.children[i].style.outline='';
   prev=wasTutorial?null:{a:[...a],next,score,later:[...later],level,turn};
   busy=true;const g0=game;
-  a[i]=next;score+=a[i];draw(i);beep(300);buzz(15);
+  a[i]=next;score+=a[i];draw(i);
+  G.children[i].animate([{transform:'translateY(-34px) scale(1.6)',opacity:.2},{transform:'scale(1.25,.7)',opacity:1,offset:.5},{transform:'scale(.9,1.12)',offset:.75},{transform:'none'}],{duration:380,easing:'ease-out'});beep(300);buzz(15);
   let chain=0,g;
   while((g=group(i)).length>=3){
     await new Promise(r=>setTimeout(r,260));
@@ -235,16 +251,16 @@ async function play(i){
     chain++;
     reward(chain,g.length,a[i]);buzz(30+chain*20);
     const v=a[i];
-    fly(g,i,v,Math.round(v*g.length*(1+(g.length-3)/4)*10*chain*level));
+    fly(g,i,v,Math.round(v*g.length*(1+(g.length-3)/8)*10*chain*level));
     g.forEach(j=>[j-5,j+5,j%5?j-1:-1,j%5<4?j+1:-1].forEach(k=>{if(a[k]===-1)a[k]=0}));
     g.forEach(j=>a[j]=0);a[i]=v+1;
-    score+=Math.round(v*g.length*(1+(g.length-3)/4)*10*chain*level);draw(i);
+    score+=Math.round(v*g.length*(1+(g.length-3)/8)*10*chain*level);draw(i);
     $('msg').textContent=chain>1?'Chain reaction ×'+chain+'!':'Merged!';
   }
   if(a[i]>=6){
     await new Promise(r=>setTimeout(r,450));
     if(g0!==game)return;
-    const r=i/5|0,c=i%5,hit=a.map((v,j)=>j).filter(j=>a[j]&&Math.abs((j/5|0)-r)+Math.abs(j%5-c)<2);
+    const r=i/5|0,c=i%5,hit=[i];
     reward(6,9,6);buzz(250);
     fly([...hit],i,a[i]-1,1000);
     hit.forEach(j=>a[j]=0);score+=1000*level;
@@ -258,7 +274,8 @@ async function play(i){
   }
   next=later.shift();later.push(rnd());
   draw();
-  if(a.every(Boolean))gameOver();
+  const free=a.filter(v=>!v).length;
+  if(!free||(!wasTutorial&&free<=3&&!alive(a,[next,...later])))gameOver();
   if(wasTutorial){
     await new Promise(r=>setTimeout(r,900));
     if(g0!==game)return;
@@ -307,7 +324,7 @@ const STEPS=[
   {cell:12,next:1,add:{11:1,13:1},text:'1/4: Tap the marked cell. 3 or more touching matches merge into a bigger number!'},
   {cell:17,next:1,add:{16:1,18:1,22:2},text:'2/4: Chain reaction! This merge makes a 2, which merges again. Chains score much more.'},
   {cell:12,next:3,add:{11:3},text:'3/4: Matches can bend around corners, but diagonals do not count. Tap the marked cell.'},
-  {cell:12,next:5,add:{11:5,12:0,13:5},text:'4/4: Make a 6 and it explodes, clearing the cells around it for a big bonus! Tap the marked cell.'}
+  {cell:12,next:5,add:{11:5,12:0,13:5},text:'4/4: Make a 6 and it disappears with a big bonus! Tap the marked cell.'}
 ];
 function step_(n){
   const t=STEPS[n-1];tutorial=n;
@@ -336,17 +353,17 @@ function paint(c){const r=document.documentElement.style;r.setProperty('--bg',`h
 function newColors(){
   if(pick)return;
   const h=Math.random()*360|0,c=[h,(h+90+(Math.random()*180|0))%360];
-  paint(c);try{localStorage.setItem('cluster-colors',JSON.stringify(c))}catch(e){}
+  paint(c);try{localStorage.setItem('cluster-colors2',JSON.stringify(c))}catch(e){}
 }
-try{const c=JSON.parse(localStorage.getItem('cluster-colors'));if(c)paint(c)}catch(e){}
-const MAIN=['#3b1f6b','#132f5c','#0b4a4c','#1f4a2c','#661a38','#262933'],ACC=['#ffd23f','#7cf0c4','#8ed8ff','#ffa08c','#ffa8d5','#f4f1ff'];
-let pick=null;
-try{const p=JSON.parse(localStorage.getItem('cluster-pick'));if(p&&MAIN[p[0]]&&ACC[p[1]])pick=p}catch(e){}
+try{const c=JSON.parse(localStorage.getItem('cluster-colors2'));if(c)paint(c)}catch(e){}
+const MAIN=['#53565f','#3b1f6b','#132f5c','#0b4a4c','#1f4a2c','#661a38','#262933'],ACC=['#ffd23f','#7cf0c4','#8ed8ff','#ffa08c','#ffa8d5','#ffffff'];
+let pick=[0,5];
+try{const v=localStorage.getItem('cluster-pick3');if(v!==null){const p=JSON.parse(v);pick=p&&MAIN[p[0]]&&ACC[p[1]]?p:null}}catch(e){}
 function applyPick(){
   if(pick){const r=document.documentElement.style;r.setProperty('--bg',MAIN[pick[0]]);r.setProperty('--acc',ACC[pick[1]])}
   $('rand').textContent=pick?'Random colors: off':'Random colors: on';
   [['mainSw',0],['accSw',1]].forEach(([id,k])=>[...$(id).children].forEach((b,j)=>b.setAttribute('aria-pressed',!!pick&&pick[k]===j)));
-  try{localStorage.setItem('cluster-pick',JSON.stringify(pick))}catch(e){}
+  try{localStorage.setItem('cluster-pick3',JSON.stringify(pick))}catch(e){}
 }
 [['mainSw',MAIN,0],['accSw',ACC,1]].forEach(([id,list,k])=>list.forEach((hex,j)=>{
   const b=document.createElement('button');b.style.background=hex;b.setAttribute('aria-label',(k?'Secondary color ':'Main color ')+(j+1));
@@ -392,22 +409,22 @@ else show('home');
 </style>
 <script>
 (()=>{
-const EN="Play|Settings|Best score:|Back|Change color|Colors|Main color|Secondary color|Random colors: on|Random colors: off|Music: on|Music: off|Effects: on|Effects: off|Vibration: on|Vibration: off|Paused|Resume|Reset|Exit|Reset?|Are you sure you want to reset?|Yes, reset|No, go back|GAME|OVER|Restart|Home|New best score!|Best: #|Undo|Undo used|Move undone.|Click an empty cell. Match # or more!|Merged!|Chain reaction ×#!|#/#: Tap the marked cell. # or more touching matches merge into a bigger number!|#/#: Chain reaction! This merge makes a #, which merges again. Chains score much more.|#/#: Matches can bend around corners, but diagonals do not count. Tap the marked cell.|You are ready! The game ends when the board is full.|Language|#/#: Make a # and it explodes, clearing the cells around it for a big bonus! Tap the marked cell.".split('|');
+const EN="Play|Settings|Best score:|Back|Change color|Colors|Main color|Secondary color|Random colors: on|Random colors: off|Music: on|Music: off|Effects: on|Effects: off|Vibration: on|Vibration: off|Paused|Resume|Reset|Exit|Reset?|Are you sure you want to reset?|Yes, reset|No, go back|GAME|OVER|Restart|Home|New best score!|Best: #|Undo|Undo used|Move undone.|Click an empty cell. Match # or more!|Merged!|Chain reaction ×#!|#/#: Tap the marked cell. # or more touching matches merge into a bigger number!|#/#: Chain reaction! This merge makes a #, which merges again. Chains score much more.|#/#: Matches can bend around corners, but diagonals do not count. Tap the marked cell.|You are ready! The game ends when the board is full.|Language|#/#: Make a # and it disappears with a big bonus! Tap the marked cell.".split('|');
 const L={
 en:['English'],
-hr:['Hrvatski',"Igraj|Postavke|Rekord:|Natrag|Promijeni boju|Boje|Glavna boja|Sporedna boja|Nasumične boje: da|Nasumične boje: ne|Glazba: da|Glazba: ne|Efekti: da|Efekti: ne|Vibracija: da|Vibracija: ne|Pauza|Nastavi|Ispočetka|Izlaz|Ispočetka?|Sigurno želiš krenuti ispočetka?|Da, kreni|Ne, natrag|KRAJ|IGRE|Nova igra|Početna|Novi rekord!|Rekord: #|Poništi|Poništeno|Potez je poništen.|Klikni prazno polje. Spoji # ili više!|Spojeno!|Lančana reakcija ×#!|#/#: Dodirni označeno polje. # ili više istih koji se dodiruju spajaju se u veći broj!|#/#: Lančana reakcija! Ovo spajanje daje #, koji se opet spaja. Lanci nose puno više bodova.|#/#: Spajanje može ići preko kuta, ali ne dijagonalno. Dodirni označeno polje.|Sve znaš! Igra završava kad se ploča napuni.|Jezik|#/#: Napravi # i ona eksplodira, očisti polja oko sebe i donese velik bonus! Dodirni označeno polje."],
-de:['Deutsch',"Spielen|Einstellungen|Rekord:|Zurück|Farbe ändern|Farben|Hauptfarbe|Zweitfarbe|Zufallsfarben: an|Zufallsfarben: aus|Musik: an|Musik: aus|Effekte: an|Effekte: aus|Vibration: an|Vibration: aus|Pause|Weiter|Neustart|Beenden|Neustart?|Wirklich neu starten?|Ja, neu starten|Nein, zurück|SPIEL|VORBEI|Nochmal|Startseite|Neuer Rekord!|Rekord: #|Rückgängig|Schon benutzt|Zug zurückgenommen.|Tippe auf ein leeres Feld. Verbinde # oder mehr!|Verbunden!|Kettenreaktion ×#!|#/#: Tippe auf das markierte Feld. # oder mehr gleiche Nachbarn werden zu einer größeren Zahl!|#/#: Kettenreaktion! Es entsteht eine #, die erneut verschmilzt. Ketten bringen viel mehr Punkte.|#/#: Gruppen dürfen um die Ecke gehen, aber nicht diagonal. Tippe auf das markierte Feld.|Du bist bereit! Das Spiel endet, wenn das Feld voll ist.|Sprache|#/#: Eine # explodiert, räumt die Nachbarfelder ab und bringt viel Bonus! Tippe auf das markierte Feld."],
-es:['Español',"Jugar|Ajustes|Récord:|Atrás|Cambiar color|Colores|Color principal|Color secundario|Colores al azar: sí|Colores al azar: no|Música: sí|Música: no|Efectos: sí|Efectos: no|Vibración: sí|Vibración: no|Pausa|Continuar|Reiniciar|Salir|¿Reiniciar?|¿Seguro que quieres reiniciar?|Sí, reiniciar|No, volver|FIN DEL|JUEGO|Otra vez|Inicio|¡Nuevo récord!|Récord: #|Deshacer|Ya usado|Jugada deshecha.|Toca una casilla vacía. ¡Une # o más!|¡Unidos!|¡Reacción en cadena ×#!|#/#: Toca la casilla marcada. ¡# o más iguales juntos forman un número mayor!|#/#: ¡Reacción en cadena! Sale un #, que vuelve a unirse. Las cadenas dan muchos más puntos.|#/#: Los grupos pueden doblar esquinas, pero no en diagonal. Toca la casilla marcada.|¡Listo! La partida termina al llenarse el tablero.|Idioma|#/#: ¡Al crear un # explota, limpia las casillas de alrededor y da un gran premio! Toca la casilla marcada."],
-fr:['Français',"Jouer|Réglages|Record :|Retour|Changer de couleur|Couleurs|Couleur principale|Couleur secondaire|Couleurs au hasard : oui|Couleurs au hasard : non|Musique : oui|Musique : non|Effets : oui|Effets : non|Vibration : oui|Vibration : non|Pause|Reprendre|Recommencer|Quitter|Recommencer ?|Voulez-vous vraiment recommencer ?|Oui, recommencer|Non, retour|PARTIE|TERMINÉE|Rejouer|Accueil|Nouveau record !|Record : #|Annuler|Déjà utilisé|Coup annulé.|Touchez une case vide. Réunissez-en # ou plus !|Fusion !|Réaction en chaîne ×# !|#/# : Touchez la case marquée. # nombres identiques voisins ou plus fusionnent !|#/# : Réaction en chaîne ! On obtient un #, qui fusionne encore. Les chaînes rapportent plus.|#/# : Les groupes peuvent tourner, mais pas en diagonale. Touchez la case marquée.|Vous êtes prêt ! La partie finit quand la grille est pleine.|Langue|#/# : Créez un # : il explose, vide les cases autour et rapporte un gros bonus ! Touchez la case marquée."],
-it:['Italiano',"Gioca|Impostazioni|Record:|Indietro|Cambia colore|Colori|Colore principale|Colore secondario|Colori casuali: sì|Colori casuali: no|Musica: sì|Musica: no|Effetti: sì|Effetti: no|Vibrazione: sì|Vibrazione: no|Pausa|Riprendi|Ricomincia|Esci|Ricominciare?|Vuoi davvero ricominciare?|Sì, ricomincia|No, torna|PARTITA|FINITA|Riprova|Home|Nuovo record!|Record: #|Annulla|Già usato|Mossa annullata.|Tocca una casella vuota. Uniscine # o più!|Uniti!|Reazione a catena ×#!|#/#: Tocca la casella segnata. # o più uguali vicini diventano un numero più grande!|#/#: Reazione a catena! Nasce un #, che si unisce ancora. Le catene danno più punti.|#/#: I gruppi possono fare angoli, ma non in diagonale. Tocca la casella segnata.|Sei pronto! La partita finisce a griglia piena.|Lingua|#/#: Crea un #: esplode, libera le caselle intorno e dà un grande bonus! Tocca la casella segnata."],
-pt:['Português',"Jogar|Definições|Recorde:|Voltar|Mudar cor|Cores|Cor principal|Cor secundária|Cores aleatórias: sim|Cores aleatórias: não|Música: sim|Música: não|Efeitos: sim|Efeitos: não|Vibração: sim|Vibração: não|Pausa|Continuar|Reiniciar|Sair|Reiniciar?|Quer mesmo reiniciar?|Sim, reiniciar|Não, voltar|FIM DE|JOGO|De novo|Início|Novo recorde!|Recorde: #|Anular|Já usado|Jogada anulada.|Toque numa casa vazia. Junte # ou mais!|Juntos!|Reação em cadeia ×#!|#/#: Toque na casa marcada. # ou mais iguais juntos formam um número maior!|#/#: Reação em cadeia! Surge um #, que se junta outra vez. Cadeias dão mais pontos.|#/#: Os grupos podem dobrar cantos, mas não na diagonal. Toque na casa marcada.|Está pronto! O jogo acaba com o tabuleiro cheio.|Idioma|#/#: Faça um #: ele explode, limpa as casas à volta e dá um grande bónus! Toque na casa marcada."],
-nl:['Nederlands',"Spelen|Instellingen|Record:|Terug|Kleur wijzigen|Kleuren|Hoofdkleur|Tweede kleur|Willekeurige kleuren: aan|Willekeurige kleuren: uit|Muziek: aan|Muziek: uit|Effecten: aan|Effecten: uit|Trillen: aan|Trillen: uit|Pauze|Verder|Opnieuw|Stoppen|Opnieuw?|Weet je zeker dat je opnieuw wilt?|Ja, opnieuw|Nee, terug|SPEL|VOORBIJ|Nog eens|Start|Nieuw record!|Record: #|Ongedaan|Al gebruikt|Zet teruggedraaid.|Tik op een leeg vak. Verbind er # of meer!|Samengevoegd!|Kettingreactie ×#!|#/#: Tik op het gemarkeerde vak. # of meer gelijke buren worden een hoger getal!|#/#: Kettingreactie! Er ontstaat een #, die weer samensmelt. Kettingen leveren meer op.|#/#: Groepen mogen een hoek maken, maar niet schuin. Tik op het gemarkeerde vak.|Je bent klaar! Het spel eindigt als het bord vol is.|Taal|#/#: Maak een #: hij ontploft, maakt de vakken eromheen leeg en geeft een grote bonus! Tik op het gemarkeerde vak."],
-pl:['Polski',"Graj|Ustawienia|Rekord:|Wstecz|Zmień kolor|Kolory|Kolor główny|Kolor dodatkowy|Losowe kolory: tak|Losowe kolory: nie|Muzyka: tak|Muzyka: nie|Efekty: tak|Efekty: nie|Wibracje: tak|Wibracje: nie|Pauza|Wznów|Od nowa|Wyjdź|Od nowa?|Na pewno zacząć od nowa?|Tak, od nowa|Nie, wróć|KONIEC|GRY|Jeszcze raz|Start|Nowy rekord!|Rekord: #|Cofnij|Już użyte|Ruch cofnięty.|Dotknij pustego pola. Połącz # lub więcej!|Połączone!|Reakcja łańcuchowa ×#!|#/#: Dotknij zaznaczonego pola. # lub więcej takich samych obok siebie daje większą liczbę!|#/#: Reakcja łańcuchowa! Powstaje #, która znów się łączy. Łańcuchy dają więcej punktów.|#/#: Grupy mogą skręcać, ale nie po skosie. Dotknij zaznaczonego pola.|Gotowe! Gra kończy się, gdy plansza jest pełna.|Język|#/#: Stwórz #, a wybuchnie, wyczyści pola wokół i da dużą premię! Dotknij zaznaczonego pola."],
-sl:['Slovenščina',"Igraj|Nastavitve|Rekord:|Nazaj|Spremeni barvo|Barve|Glavna barva|Druga barva|Naključne barve: da|Naključne barve: ne|Glasba: da|Glasba: ne|Učinki: da|Učinki: ne|Vibriranje: da|Vibriranje: ne|Premor|Nadaljuj|Znova|Izhod|Znova?|Res želiš začeti znova?|Da, znova|Ne, nazaj|KONEC|IGRE|Še enkrat|Domov|Nov rekord!|Rekord: #|Razveljavi|Porabljeno|Poteza razveljavljena.|Tapni prazno polje. Združi # ali več!|Združeno!|Verižna reakcija ×#!|#/#: Tapni označeno polje. # ali več enakih sosedov se združi v večje število!|#/#: Verižna reakcija! Nastane #, ki se spet združi. Verige prinesejo več točk.|#/#: Skupine lahko zavijejo, a ne diagonalno. Tapni označeno polje.|Pripravljen si! Igra se konča, ko je plošča polna.|Jezik|#/#: Naredi #, ki eksplodira, počisti polja okoli sebe in prinese velik bonus! Tapni označeno polje."],
-tr:['Türkçe',"Oyna|Ayarlar|Rekor:|Geri|Rengi değiştir|Renkler|Ana renk|İkinci renk|Rastgele renk: açık|Rastgele renk: kapalı|Müzik: açık|Müzik: kapalı|Efekt: açık|Efekt: kapalı|Titreşim: açık|Titreşim: kapalı|Duraklatıldı|Devam|Sıfırla|Çık|Sıfırlansın mı?|Sıfırlamak istediğine emin misin?|Evet, sıfırla|Hayır, geri dön|OYUN|BİTTİ|Tekrar|Ana sayfa|Yeni rekor!|Rekor: #|Geri al|Kullanıldı|Hamle geri alındı.|Boş bir kareye dokun. # veya fazlasını birleştir!|Birleşti!|Zincirleme ×#!|#/#: İşaretli kareye dokun. Yan yana # veya daha fazla aynı sayı birleşir!|#/#: Zincirleme! Oluşan # yeniden birleşir. Zincirler çok daha fazla puan verir.|#/#: Gruplar köşe dönebilir ama çapraz sayılmaz. İşaretli kareye dokun.|Hazırsın! Tahta dolunca oyun biter.|Dil|#/#: Bir # yap: patlar, çevresindeki kareleri temizler ve büyük bonus verir! İşaretli kareye dokun."],
-ru:['Русский',"Играть|Настройки|Рекорд:|Назад|Сменить цвет|Цвета|Основной цвет|Второй цвет|Случайные цвета: да|Случайные цвета: нет|Музыка: да|Музыка: нет|Эффекты: да|Эффекты: нет|Вибрация: да|Вибрация: нет|Пауза|Продолжить|Заново|Выйти|Заново?|Точно начать заново?|Да, заново|Нет, назад|ИГРА|ОКОНЧЕНА|Ещё раз|Главная|Новый рекорд!|Рекорд: #|Отменить|Использовано|Ход отменён.|Нажмите на пустую клетку. Соберите # или больше!|Объединено!|Цепная реакция ×#!|#/#: Нажмите на отмеченную клетку. # и более одинаковых рядом дают число больше!|#/#: Цепная реакция! Получается #, и оно снова объединяется. Цепи дают больше очков.|#/#: Группы могут идти углом, но не по диагонали. Нажмите на отмеченную клетку.|Готово! Игра кончается, когда поле заполнено.|Язык|#/#: Соберите #: она взорвётся, очистит клетки вокруг и даст большой бонус! Нажмите на отмеченную клетку."],
-zh:['中文',"开始|设置|最高分：|返回|更换颜色|颜色|主色|副色|随机颜色：开|随机颜色：关|音乐：开|音乐：关|音效：开|音效：关|震动：开|震动：关|已暂停|继续|重置|退出|重置？|确定要重置吗？|确定重置|不，返回|游戏|结束|再来一局|主页|新纪录！|最高分：#|撤销|已撤销过|已撤销。|点击空格，连接#个或更多！|合并！|连锁反应 ×#！|#/#：点击标记的格子。#个或更多相邻的相同数字会合成更大的数字！|#/#：连锁反应！合成的#会再次合并，连锁得分更高。|#/#：可以拐弯相连，但斜角不算。点击标记的格子。|准备好了！棋盘填满时游戏结束。|语言|#/#：合成#后它会爆炸，清除周围的格子并获得大量奖励！点击标记的格子。"],
-ja:['日本語',"プレイ|設定|最高記録：|戻る|色を変える|色|メインカラー|サブカラー|ランダム色：オン|ランダム色：オフ|音楽：オン|音楽：オフ|効果音：オン|効果音：オフ|振動：オン|振動：オフ|一時停止|再開|リセット|終了|リセット？|本当にリセットしますか？|はい|いいえ、戻る|ゲーム|オーバー|もう一度|ホーム|新記録！|最高：#|元に戻す|使用済み|一手戻しました。|空きマスをタップ。#個以上つなげよう！|合体！|連鎖 ×#！|#/#：印のマスをタップ。隣り合う同じ数が#個以上で大きな数になります！|#/#：連鎖！できた#がさらに合体します。連鎖は高得点です。|#/#：曲がってつながってもOK。斜めは無効です。印のマスをタップ。|準備完了！盤が埋まると終了です。|言語|#/#：#を作ると爆発し、周りのマスを消して大ボーナス！印のマスをタップ。"]};
+hr:['Hrvatski',"Igraj|Postavke|Rekord:|Natrag|Promijeni boju|Boje|Glavna boja|Sporedna boja|Nasumične boje: da|Nasumične boje: ne|Glazba: da|Glazba: ne|Efekti: da|Efekti: ne|Vibracija: da|Vibracija: ne|Pauza|Nastavi|Ispočetka|Izlaz|Ispočetka?|Sigurno želiš krenuti ispočetka?|Da, kreni|Ne, natrag|KRAJ|IGRE|Nova igra|Početna|Novi rekord!|Rekord: #|Poništi|Poništeno|Potez je poništen.|Klikni prazno polje. Spoji # ili više!|Spojeno!|Lančana reakcija ×#!|#/#: Dodirni označeno polje. # ili više istih koji se dodiruju spajaju se u veći broj!|#/#: Lančana reakcija! Ovo spajanje daje #, koji se opet spaja. Lanci nose puno više bodova.|#/#: Spajanje može ići preko kuta, ali ne dijagonalno. Dodirni označeno polje.|Sve znaš! Igra završava kad se ploča napuni.|Jezik|#/#: Napravi # i ona nestaje uz velik bonus! Dodirni označeno polje."],
+de:['Deutsch',"Spielen|Einstellungen|Rekord:|Zurück|Farbe ändern|Farben|Hauptfarbe|Zweitfarbe|Zufallsfarben: an|Zufallsfarben: aus|Musik: an|Musik: aus|Effekte: an|Effekte: aus|Vibration: an|Vibration: aus|Pause|Weiter|Neustart|Beenden|Neustart?|Wirklich neu starten?|Ja, neu starten|Nein, zurück|SPIEL|VORBEI|Nochmal|Startseite|Neuer Rekord!|Rekord: #|Rückgängig|Schon benutzt|Zug zurückgenommen.|Tippe auf ein leeres Feld. Verbinde # oder mehr!|Verbunden!|Kettenreaktion ×#!|#/#: Tippe auf das markierte Feld. # oder mehr gleiche Nachbarn werden zu einer größeren Zahl!|#/#: Kettenreaktion! Es entsteht eine #, die erneut verschmilzt. Ketten bringen viel mehr Punkte.|#/#: Gruppen dürfen um die Ecke gehen, aber nicht diagonal. Tippe auf das markierte Feld.|Du bist bereit! Das Spiel endet, wenn das Feld voll ist.|Sprache|#/#: Eine # verschwindet und bringt viel Bonus! Tippe auf das markierte Feld."],
+es:['Español',"Jugar|Ajustes|Récord:|Atrás|Cambiar color|Colores|Color principal|Color secundario|Colores al azar: sí|Colores al azar: no|Música: sí|Música: no|Efectos: sí|Efectos: no|Vibración: sí|Vibración: no|Pausa|Continuar|Reiniciar|Salir|¿Reiniciar?|¿Seguro que quieres reiniciar?|Sí, reiniciar|No, volver|FIN DEL|JUEGO|Otra vez|Inicio|¡Nuevo récord!|Récord: #|Deshacer|Ya usado|Jugada deshecha.|Toca una casilla vacía. ¡Une # o más!|¡Unidos!|¡Reacción en cadena ×#!|#/#: Toca la casilla marcada. ¡# o más iguales juntos forman un número mayor!|#/#: ¡Reacción en cadena! Sale un #, que vuelve a unirse. Las cadenas dan muchos más puntos.|#/#: Los grupos pueden doblar esquinas, pero no en diagonal. Toca la casilla marcada.|¡Listo! La partida termina al llenarse el tablero.|Idioma|#/#: ¡Al crear un # desaparece y da un gran premio! Toca la casilla marcada."],
+fr:['Français',"Jouer|Réglages|Record :|Retour|Changer de couleur|Couleurs|Couleur principale|Couleur secondaire|Couleurs au hasard : oui|Couleurs au hasard : non|Musique : oui|Musique : non|Effets : oui|Effets : non|Vibration : oui|Vibration : non|Pause|Reprendre|Recommencer|Quitter|Recommencer ?|Voulez-vous vraiment recommencer ?|Oui, recommencer|Non, retour|PARTIE|TERMINÉE|Rejouer|Accueil|Nouveau record !|Record : #|Annuler|Déjà utilisé|Coup annulé.|Touchez une case vide. Réunissez-en # ou plus !|Fusion !|Réaction en chaîne ×# !|#/# : Touchez la case marquée. # nombres identiques voisins ou plus fusionnent !|#/# : Réaction en chaîne ! On obtient un #, qui fusionne encore. Les chaînes rapportent plus.|#/# : Les groupes peuvent tourner, mais pas en diagonale. Touchez la case marquée.|Vous êtes prêt ! La partie finit quand la grille est pleine.|Langue|#/# : Créez un # : il disparaît et rapporte un gros bonus ! Touchez la case marquée."],
+it:['Italiano',"Gioca|Impostazioni|Record:|Indietro|Cambia colore|Colori|Colore principale|Colore secondario|Colori casuali: sì|Colori casuali: no|Musica: sì|Musica: no|Effetti: sì|Effetti: no|Vibrazione: sì|Vibrazione: no|Pausa|Riprendi|Ricomincia|Esci|Ricominciare?|Vuoi davvero ricominciare?|Sì, ricomincia|No, torna|PARTITA|FINITA|Riprova|Home|Nuovo record!|Record: #|Annulla|Già usato|Mossa annullata.|Tocca una casella vuota. Uniscine # o più!|Uniti!|Reazione a catena ×#!|#/#: Tocca la casella segnata. # o più uguali vicini diventano un numero più grande!|#/#: Reazione a catena! Nasce un #, che si unisce ancora. Le catene danno più punti.|#/#: I gruppi possono fare angoli, ma non in diagonale. Tocca la casella segnata.|Sei pronto! La partita finisce a griglia piena.|Lingua|#/#: Crea un #: scompare e dà un grande bonus! Tocca la casella segnata."],
+pt:['Português',"Jogar|Definições|Recorde:|Voltar|Mudar cor|Cores|Cor principal|Cor secundária|Cores aleatórias: sim|Cores aleatórias: não|Música: sim|Música: não|Efeitos: sim|Efeitos: não|Vibração: sim|Vibração: não|Pausa|Continuar|Reiniciar|Sair|Reiniciar?|Quer mesmo reiniciar?|Sim, reiniciar|Não, voltar|FIM DE|JOGO|De novo|Início|Novo recorde!|Recorde: #|Anular|Já usado|Jogada anulada.|Toque numa casa vazia. Junte # ou mais!|Juntos!|Reação em cadeia ×#!|#/#: Toque na casa marcada. # ou mais iguais juntos formam um número maior!|#/#: Reação em cadeia! Surge um #, que se junta outra vez. Cadeias dão mais pontos.|#/#: Os grupos podem dobrar cantos, mas não na diagonal. Toque na casa marcada.|Está pronto! O jogo acaba com o tabuleiro cheio.|Idioma|#/#: Faça um #: ele desaparece e dá um grande bónus! Toque na casa marcada."],
+nl:['Nederlands',"Spelen|Instellingen|Record:|Terug|Kleur wijzigen|Kleuren|Hoofdkleur|Tweede kleur|Willekeurige kleuren: aan|Willekeurige kleuren: uit|Muziek: aan|Muziek: uit|Effecten: aan|Effecten: uit|Trillen: aan|Trillen: uit|Pauze|Verder|Opnieuw|Stoppen|Opnieuw?|Weet je zeker dat je opnieuw wilt?|Ja, opnieuw|Nee, terug|SPEL|VOORBIJ|Nog eens|Start|Nieuw record!|Record: #|Ongedaan|Al gebruikt|Zet teruggedraaid.|Tik op een leeg vak. Verbind er # of meer!|Samengevoegd!|Kettingreactie ×#!|#/#: Tik op het gemarkeerde vak. # of meer gelijke buren worden een hoger getal!|#/#: Kettingreactie! Er ontstaat een #, die weer samensmelt. Kettingen leveren meer op.|#/#: Groepen mogen een hoek maken, maar niet schuin. Tik op het gemarkeerde vak.|Je bent klaar! Het spel eindigt als het bord vol is.|Taal|#/#: Maak een #: hij verdwijnt en geeft een grote bonus! Tik op het gemarkeerde vak."],
+pl:['Polski',"Graj|Ustawienia|Rekord:|Wstecz|Zmień kolor|Kolory|Kolor główny|Kolor dodatkowy|Losowe kolory: tak|Losowe kolory: nie|Muzyka: tak|Muzyka: nie|Efekty: tak|Efekty: nie|Wibracje: tak|Wibracje: nie|Pauza|Wznów|Od nowa|Wyjdź|Od nowa?|Na pewno zacząć od nowa?|Tak, od nowa|Nie, wróć|KONIEC|GRY|Jeszcze raz|Start|Nowy rekord!|Rekord: #|Cofnij|Już użyte|Ruch cofnięty.|Dotknij pustego pola. Połącz # lub więcej!|Połączone!|Reakcja łańcuchowa ×#!|#/#: Dotknij zaznaczonego pola. # lub więcej takich samych obok siebie daje większą liczbę!|#/#: Reakcja łańcuchowa! Powstaje #, która znów się łączy. Łańcuchy dają więcej punktów.|#/#: Grupy mogą skręcać, ale nie po skosie. Dotknij zaznaczonego pola.|Gotowe! Gra kończy się, gdy plansza jest pełna.|Język|#/#: Stwórz #, a zniknie i da dużą premię! Dotknij zaznaczonego pola."],
+sl:['Slovenščina',"Igraj|Nastavitve|Rekord:|Nazaj|Spremeni barvo|Barve|Glavna barva|Druga barva|Naključne barve: da|Naključne barve: ne|Glasba: da|Glasba: ne|Učinki: da|Učinki: ne|Vibriranje: da|Vibriranje: ne|Premor|Nadaljuj|Znova|Izhod|Znova?|Res želiš začeti znova?|Da, znova|Ne, nazaj|KONEC|IGRE|Še enkrat|Domov|Nov rekord!|Rekord: #|Razveljavi|Porabljeno|Poteza razveljavljena.|Tapni prazno polje. Združi # ali več!|Združeno!|Verižna reakcija ×#!|#/#: Tapni označeno polje. # ali več enakih sosedov se združi v večje število!|#/#: Verižna reakcija! Nastane #, ki se spet združi. Verige prinesejo več točk.|#/#: Skupine lahko zavijejo, a ne diagonalno. Tapni označeno polje.|Pripravljen si! Igra se konča, ko je plošča polna.|Jezik|#/#: Naredi #, ki izgine in prinese velik bonus! Tapni označeno polje."],
+tr:['Türkçe',"Oyna|Ayarlar|Rekor:|Geri|Rengi değiştir|Renkler|Ana renk|İkinci renk|Rastgele renk: açık|Rastgele renk: kapalı|Müzik: açık|Müzik: kapalı|Efekt: açık|Efekt: kapalı|Titreşim: açık|Titreşim: kapalı|Duraklatıldı|Devam|Sıfırla|Çık|Sıfırlansın mı?|Sıfırlamak istediğine emin misin?|Evet, sıfırla|Hayır, geri dön|OYUN|BİTTİ|Tekrar|Ana sayfa|Yeni rekor!|Rekor: #|Geri al|Kullanıldı|Hamle geri alındı.|Boş bir kareye dokun. # veya fazlasını birleştir!|Birleşti!|Zincirleme ×#!|#/#: İşaretli kareye dokun. Yan yana # veya daha fazla aynı sayı birleşir!|#/#: Zincirleme! Oluşan # yeniden birleşir. Zincirler çok daha fazla puan verir.|#/#: Gruplar köşe dönebilir ama çapraz sayılmaz. İşaretli kareye dokun.|Hazırsın! Tahta dolunca oyun biter.|Dil|#/#: Bir # yap: kaybolur ve büyük bonus verir! İşaretli kareye dokun."],
+ru:['Русский',"Играть|Настройки|Рекорд:|Назад|Сменить цвет|Цвета|Основной цвет|Второй цвет|Случайные цвета: да|Случайные цвета: нет|Музыка: да|Музыка: нет|Эффекты: да|Эффекты: нет|Вибрация: да|Вибрация: нет|Пауза|Продолжить|Заново|Выйти|Заново?|Точно начать заново?|Да, заново|Нет, назад|ИГРА|ОКОНЧЕНА|Ещё раз|Главная|Новый рекорд!|Рекорд: #|Отменить|Использовано|Ход отменён.|Нажмите на пустую клетку. Соберите # или больше!|Объединено!|Цепная реакция ×#!|#/#: Нажмите на отмеченную клетку. # и более одинаковых рядом дают число больше!|#/#: Цепная реакция! Получается #, и оно снова объединяется. Цепи дают больше очков.|#/#: Группы могут идти углом, но не по диагонали. Нажмите на отмеченную клетку.|Готово! Игра кончается, когда поле заполнено.|Язык|#/#: Соберите #: она исчезнет и даст большой бонус! Нажмите на отмеченную клетку."],
+zh:['中文',"开始|设置|最高分：|返回|更换颜色|颜色|主色|副色|随机颜色：开|随机颜色：关|音乐：开|音乐：关|音效：开|音效：关|震动：开|震动：关|已暂停|继续|重置|退出|重置？|确定要重置吗？|确定重置|不，返回|游戏|结束|再来一局|主页|新纪录！|最高分：#|撤销|已撤销过|已撤销。|点击空格，连接#个或更多！|合并！|连锁反应 ×#！|#/#：点击标记的格子。#个或更多相邻的相同数字会合成更大的数字！|#/#：连锁反应！合成的#会再次合并，连锁得分更高。|#/#：可以拐弯相连，但斜角不算。点击标记的格子。|准备好了！棋盘填满时游戏结束。|语言|#/#：合成#后它会消失，并获得大量奖励！点击标记的格子。"],
+ja:['日本語',"プレイ|設定|最高記録：|戻る|色を変える|色|メインカラー|サブカラー|ランダム色：オン|ランダム色：オフ|音楽：オン|音楽：オフ|効果音：オン|効果音：オフ|振動：オン|振動：オフ|一時停止|再開|リセット|終了|リセット？|本当にリセットしますか？|はい|いいえ、戻る|ゲーム|オーバー|もう一度|ホーム|新記録！|最高：#|元に戻す|使用済み|一手戻しました。|空きマスをタップ。#個以上つなげよう！|合体！|連鎖 ×#！|#/#：印のマスをタップ。隣り合う同じ数が#個以上で大きな数になります！|#/#：連鎖！できた#がさらに合体します。連鎖は高得点です。|#/#：曲がってつながってもOK。斜めは無効です。印のマスをタップ。|準備完了！盤が埋まると終了です。|言語|#/#：#を作ると消えて大ボーナス！印のマスをタップ。"]};
 let lang='en',seen=null;try{seen=localStorage.getItem('cluster-lang')}catch(e){}
 if(L[seen])lang=seen;
 const main=document.querySelector('main'),box=document.getElementById('lang');
@@ -446,7 +463,7 @@ pickText();run();box.hidden=!!L[seen];
 .bg{position:fixed;inset:0;overflow:hidden;pointer-events:none}
 .bg i{position:absolute;bottom:-70px;aspect-ratio:1;border-radius:50%;background:var(--c);opacity:.3;animation:float var(--t) var(--d) linear infinite}
 @keyframes float{to{transform:translateY(-120vh)}}
-.logo{display:flex;justify-content:center;gap:4px;margin-bottom:28px}
+.logo{display:flex;align-items:flex-start;justify-content:center;gap:4px;margin-bottom:28px}
 .logo span{display:grid;place-items:center;width:clamp(36px,11.5vw,50px);aspect-ratio:1;border-radius:50%;background:var(--c);color:#241b45;font-size:clamp(22px,7vw,32px);box-shadow:inset 0 -5px 0 #0003,0 6px 14px #0006;animation:bob 2.4s var(--d) ease-in-out infinite}
 .logo span:nth-child(even){margin-top:18px}
 @keyframes bob{50%{transform:translateY(-9px)}}
@@ -482,5 +499,15 @@ document.addEventListener('touchmove',e=>{if(!e.target.closest('#lang'))e.preven
 #game{padding-top:58px}
 @media(max-height:620px){.sc b{font-size:46px}}
 </style>
+<script>
+(()=>{
+const TX={en:'Best level:',hr:'Najveći level:',de:'Höchstes Level:',es:'Mejor nivel:',fr:'Meilleur niveau :',it:'Livello massimo:',pt:'Melhor nível:',nl:'Hoogste level:',pl:'Najwyższy poziom:',sl:'Najvišja stopnja:',tr:'En yüksek seviye:',ru:'Лучший уровень:',zh:'最高关卡：',ja:'最高レベル：'};
+let top=1;try{top=+localStorage.getItem('cluster-bestlevel')||1}catch(e){}
+function render(){let l='en';try{l=localStorage.getItem('cluster-lang')||'en'}catch(e){}document.getElementById('bl').textContent=(TX[l]||TX.en)+' ★ '+top}
+const d0=draw;draw=function(p){d0(p);if(!tutorial&&level>top){top=level;try{localStorage.setItem('cluster-bestlevel',top)}catch(e){}render()}};
+document.addEventListener('click',()=>setTimeout(render,30));
+render();
+})();
+</script>
 </body>
 </html>
