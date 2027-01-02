@@ -159,7 +159,7 @@ function tone(f,delay,len,peak){
 }
 function beep(f){if(!audio||fxOff)return;try{tone(f,0,.25,.15)}catch(e){}}
 try{best=+localStorage.getItem('grozd')||0}catch(e){}
-const rnd=()=>{if(level>7&&Math.random()<.01)return 4;const r=Math.random();return r<.6?1:r<.9?2:3};
+const rnd=()=>{const r=Math.random(),k=level-1,p4=level>10?.01:0,p3=Math.min(.2,.1+.03*k);return r<p4?4:r<p4+p3?3:r<p4+p3+.3?2:1};
 function clearSave(){try{localStorage.removeItem('cluster-save')}catch(e){}}
 function save(){if(tutorial||!a.some(Boolean)||a.every(Boolean)||!$('over').hidden)return;try{localStorage.setItem('cluster-save',JSON.stringify({a,next,score,used,later,prevBest,level,turn}))}catch(e){}}
 function draw(pop){
@@ -509,6 +509,12 @@ const d0=draw;draw=function(p){d0(p);if(!tutorial&&level>top){top=level;try{loca
 document.addEventListener('click',()=>setTimeout(render,30));
 render();
 })();
+</script>
+<style>html{background:var(--bg)}</style>
+<script>
+(()=>{const e=document.documentElement;function sync(){const c=e.style.getPropertyValue('--bg');if(!c)return;e.style.backgroundColor=c;document.body.style.backgroundColor=c;
+  const old=document.querySelectorAll('meta[name="theme-color"]'),m=document.createElement('meta');m.name='theme-color';m.content=c;old.forEach(x=>x.remove());document.head.append(m)}
+let last='';new MutationObserver(()=>{const c=e.style.getPropertyValue('--bg');if(c!==last){last=c;sync()}}).observe(e,{attributes:true,attributeFilter:['style']});last=e.style.getPropertyValue('--bg');sync()})();
 </script>
 </body>
 </html>
