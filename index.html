@@ -264,7 +264,7 @@ async function play(i){
     reward(6,9,6);buzz(250);
     fly([...hit],i,a[i]-1,1000);
     hit.forEach(j=>a[j]=0);score+=1000*level;
-    if(!wasTutorial){level++;newColors();$('msg').textContent='★ '+level+'!'}
+    if(!wasTutorial){level++;newColors(true);$('msg').textContent='★ '+level+'!'}
     draw();
   }
   if(!wasTutorial&&score>best){best=score;try{localStorage.setItem('grozd',best)}catch(e){}}
@@ -284,7 +284,7 @@ async function play(i){
   }
   busy=false;draw();
 }
-function start(){clearSave();[...G.children].forEach(c=>c.style.outline='');game++;a=Array(25).fill(0);level=1;turn=0;next=rnd();later=[rnd(),rnd()];score=0;prevBest=best;busy=false;tutorial=false;prev=null;used=false;$('msg').textContent='Click an empty cell. Match 3 or more!';draw()}
+function start(){clearSave();try{if(pick)applyPick()}catch(e){}[...G.children].forEach(c=>c.style.outline='');game++;a=Array(25).fill(0);level=1;turn=0;next=rnd();later=[rnd(),rnd()];score=0;prevBest=best;busy=false;tutorial=false;prev=null;used=false;$('msg').textContent='Click an empty cell. Match 3 or more!';draw()}
 for(let i=0;i<25;i++){const b=document.createElement('button');b.onclick=()=>play(i);G.append(b)}
 const vol=40;
 let musicOff=false,fxOff=false,master,step=0;
@@ -350,8 +350,8 @@ $('no').onclick=()=>show('menu');
 $('yes').onclick=()=>{start();lesson();show('game')};
 $('leave').onclick=()=>{game++;clearSave();show('home')};
 function paint(c){const r=document.documentElement.style;r.setProperty('--bg',`hsl(${c[0]} 55% 21%)`);r.setProperty('--acc',`hsl(${c[1]} 95% 72%)`)}
-function newColors(){
-  if(pick)return;
+function newColors(force){
+  if(pick&&!force){applyPick();return}
   const h=Math.random()*360|0,c=[h,(h+90+(Math.random()*180|0))%360];
   paint(c);try{localStorage.setItem('cluster-colors2',JSON.stringify(c))}catch(e){}
 }
